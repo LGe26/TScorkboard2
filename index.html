@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Shift Interactive Corkboard</title>
+
+  <style>
+    :root {
+      --paper: #f1dfc0;
+      --paper-dark: #d8bc92;
+      --sepia: #8f6848;
+      --sepia-dark: #5d422d;
+      --black: #151210;
+      --shadow: rgba(0,0,0,0.35);
+      --glow: rgba(255,230,180,0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      overflow: hidden;
+      font-family: Georgia, serif;
+      background:
+        radial-gradient(circle at top, rgba(255,220,170,0.08), transparent 40%),
+        linear-gradient(rgba(0,0,0,0.22), rgba(0,0,0,0.4)),
+        repeating-linear-gradient(
+          45deg,
+          #6d5037,
+          #6d5037 10px,
+          #654830 10px,
+          #654830 20px
+        );
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at center, transparent 40%, rgba(0,0,0,0.28) 100%);
+      mix-blend-mode: multiply;
+      z-index: 1;
+    }
+
+    .topbar {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      display: flex;
+      gap: 12px;
+      background: rgba(18,14,12,0.82);
+      border: 1px solid rgba(255,220,170,0.12);
+      padding: 12px;
+      border-radius: 16px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+    }
+
+    .btn {
+      border: none;
+      cursor: pointer;
+      background: linear-gradient(to bottom, #b48b61, #8a6345);
+      color: #f9ecd6;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      letter-spacing: 0.5px;
+      transition: 0.2s ease;
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.2);
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.05);
+    }
+
+    .board {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: auto;
+      padding: 120px 80px 80px;
+    }
+
+    .string {
+      position: absolute;
+      height: 2px;
+      background: rgba(20,20,20,0.85);
+      transform-origin: left center;
+      z-index: 1;
+      box-shadow: 0 0 4px rgba(0,0,0,0.5);
+    }
+
+    .card {
+      position: absolute;
+      width: 260px;
+      min-height: 220px;
+      background:
+        linear-gradient(rgba(255,255,255,0.1), rgba(0,0,0,0.03)),
+        var(--paper);
+      border-radius: 6px;
+      padding: 20px 18px 18px;
+      box-shadow:
+        0 14px 24px rgba(0,0,0,0.35),
+        inset 0 0 30px rgba(120,90,55,0.06);
+      border: 1px solid rgba(0,0,0,0.15);
+      z-index: 2;
+      cursor: grab;
+      user-select: none;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .card:hover {
+      box-shadow:
+        0 18px 28px rgba(0,0,0,0.45),
+        0 0 14px rgba(255,220,170,0.18);
+    }
+
+    .pin {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: radial-gradient(circle at 30% 30%, #555, #111);
+      box-shadow:
+        0 2px 4px rgba(0,0,0,0.45),
+        inset 0 1px 1px rgba(255,255,255,0.2);
+    }
+
+    .tape {
+      position: absolute;
+      width: 90px;
+      height: 20px;
+      background: rgba(255,245,210,0.22);
+      top: -8px;
+      left: 50%;
+      transform: translateX(-50%) rotate(-2deg);
+      border: 1px solid rgba(255,255,255,0.08);
+      backdrop-filter: blur(2px);
+    }
+
+    .title {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-size: 1.1rem;
+      font-weight: bold;
+      color: var(--black);
+      margin-top: 10px;
+      margin-bottom: 14px;
+      letter-spacing: 0.5px;
+    }
+
+    .content {
+      width: 100%;
+      min-height: 130px;
+      border: none;
+      background: transparent;
+      resize: none;
+      outline: none;
+      color: #261d17;
+      font-size: 0.93rem;
+      line-height: 1.45;
+      font-family: Georgia, serif;
+    }
+
+    .polaroid {
+      width: 100%;
+      height: 120px;
+      background: linear-gradient(135deg, #222, #444);
+      border-radius: 3px;
+      margin-bottom: 12px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .polaroid img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .upload {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .label {
+      position: absolute;
+      bottom: 6px;
+      right: 8px;
+      font-size: 0.7rem;
+      color: rgba(255,255,255,0.6);
+      letter-spacing: 1px;
+    }
+
+    .dust {
+      position: fixed;
+      width: 2px;
+      height: 2px;
+      background: rgba(255,255,255,0.3);
+      border-radius: 50%;
+      pointer-events: none;
+      animation: drift linear infinite;
+      z-index: 0;
+    }
+
+    .vhs {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.06;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        rgba(255,255,255,0.08),
+        rgba(255,255,255,0.08) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      animation: flicker 0.15s infinite;
+      z-index: 999;
+    }
+
+    .clock {
+      position: fixed;
+      right: 24px;
+      top: 24px;
+      z-index: 1000;
+      background: rgba(0,0,0,0.7);
+      color: #f2d9b3;
+      padding: 14px 18px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,220,180,0.1);
+      font-size: 0.95rem;
+      letter-spacing: 1px;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.35);
+    }
+
+    @keyframes flicker {
+      0% { opacity: 0.05; }
+      50% { opacity: 0.08; }
+      100% { opacity: 0.05; }
+    }
+
+    @keyframes drift {
+      from {
+        transform: translateY(-20px);
+        opacity: 0;
+      }
+      15% {
+        opacity: 1;
+      }
+      to {
+        transform: translateY(100vh);
+        opacity: 0;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .board {
+        padding: 120px 20px 40px;
+      }
+
+      .card {
+        width: calc(100% - 20px);
+      }
+
+      .topbar {
+        width: calc(100% - 20px);
+        overflow-x: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="overlay"></div>
+<div class="vhs"></div>
+
+<div class="clock" id="clock">SHIFT CYCLE: 00:00:00</div>
+
+<div class="topbar">
+  <button class="btn" onclick="createCard()">Add New Card</button>
+  <button class="btn" onclick="clearBoard()">Clear Board</button>
+  <button class="btn" onclick="exportBoard()">Export Notes</button>
+</div>
+
+<div class="board" id="board">
+  <div class="string" style="top:250px; left:260px; width:300px; transform: rotate(12deg);"></div>
+  <div class="string" style="top:480px; left:500px; width:260px; transform: rotate(-18deg);"></div>
+</div>
+
+<script>
+  const board = document.getElementById('board');
+  let highestZ = 10;
+
+  function saveBoard() {
+    const cards = [...document.querySelectorAll('.card')].map(card => ({
+      x: card.style.left,
+      y: card.style.top,
+      title: card.querySelector('.title').value,
+      content: card.querySelector('.content').value,
+      rotation: card.dataset.rotation,
+      image: card.querySelector('img')?.src || ''
+    }));
+
+    localStorage.setItem('shift-board', JSON.stringify(cards));
+  }
+
+  function createCard(data = {}) {
+    const card = document.createElement('div');
+    const rotation = data.rotation || `${Math.floor(Math.random() * 8 - 4)}deg`;
+
+    card.className = 'card';
+    card.dataset.rotation = rotation;
+
+    card.style.left = data.x || `${100 + Math.random() * 700}px`;
+    card.style.top = data.y || `${140 + Math.random() * 500}px`;
+    card.style.transform = `rotate(${rotation})`;
+
+    card.innerHTML = `
+      <div class="tape"></div>
+      <div class="pin"></div>
+
+      <div class="polaroid">
+        ${data.image ? `<img src="${data.image}">` : ''}
+        <input type="file" class="upload" accept="image/*">
+        <div class="label">UPLOAD</div>
+      </div>
+
+      <input class="title" placeholder="Scene / Clue / Character" value="${data.title || ''}">
+
+      <textarea class="content" placeholder="Type notes, screenplay beats, clues, timelines, radio transmissions...">${data.content || ''}</textarea>
+    `;
+
+    board.appendChild(card);
+
+    const title = card.querySelector('.title');
+    const content = card.querySelector('.content');
+    const upload = card.querySelector('.upload');
+    const polaroid = card.querySelector('.polaroid');
+
+    title.addEventListener('input', saveBoard);
+    content.addEventListener('input', saveBoard);
+
+    upload.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        polaroid.innerHTML = `
+          <img src="${evt.target.result}">
+          <input type="file" class="upload" accept="image/*">
+          <div class="label">UPLOAD</div>
+        `;
+
+        const newUpload = polaroid.querySelector('.upload');
+        newUpload.addEventListener('change', upload.onchange);
+        saveBoard();
+      };
+
+      reader.readAsDataURL(file);
+    });
+
+    makeDraggable(card);
+    saveBoard();
+  }
+
+  function makeDraggable(card) {
+    let offsetX = 0;
+    let offsetY = 0;
+    let dragging = false;
+
+    card.addEventListener('mousedown', (e) => {
+      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+
+      dragging = true;
+      highestZ++;
+      card.style.zIndex = highestZ;
+
+      offsetX = e.clientX - card.offsetLeft;
+      offsetY = e.clientY - card.offsetTop;
+
+      card.style.cursor = 'grabbing';
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+
+      card.style.left = `${e.clientX - offsetX}px`;
+      card.style.top = `${e.clientY - offsetY}px`;
+    });
+
+    document.addEventListener('mouseup', () => {
+      if (dragging) {
+        dragging = false;
+        card.style.cursor = 'grab';
+        saveBoard();
+      }
+    });
+  }
+
+  function clearBoard() {
+    if (!confirm('Clear the entire corkboard?')) return;
+
+    localStorage.removeItem('shift-board');
+    location.reload();
+  }
+
+  function exportBoard() {
+    const cards = [...document.querySelectorAll('.card')];
+
+    let text = 'THE SHIFT CORKBOARD EXPORT\n\n';
+
+    cards.forEach((card, i) => {
+      text += `CARD ${i + 1}\n`;
+      text += `TITLE: ${card.querySelector('.title').value}\n`;
+      text += `${card.querySelector('.content').value}\n\n`;
+    });
+
+    const blob = new Blob([text], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'the-shift-corkboard.txt';
+    a.click();
+  }
+
+  function loadBoard() {
+    const saved = JSON.parse(localStorage.getItem('shift-board') || '[]');
+
+    if (saved.length === 0) {
+      createCard({
+        title: 'Hour 11',
+        content: 'The fluorescent lights hum louder every night. Nobody remembers when the birds stopped singing.'
+      });
+
+      createCard({
+        title: 'Joshua',
+        content: 'Has not slept in 37 hours. Claims the darkness is learning.'
+      });
+
+      createCard({
+        title: 'Hospital Wing B',
+        content: 'Entire corridor vanished during transition.'
+      });
+
+      return;
+    }
+
+    saved.forEach(card => createCard(card));
+  }
+
+  function updateClock() {
+    const now = new Date();
+    const hrs = String(now.getHours()).padStart(2, '0');
+    const mins = String(now.getMinutes()).padStart(2, '0');
+    const secs = String(now.getSeconds()).padStart(2, '0');
+
+    document.getElementById('clock').textContent = `SHIFT CYCLE: ${hrs}:${mins}:${secs}`;
+  }
+
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  for (let i = 0; i < 50; i++) {
+    const dust = document.createElement('div');
+    dust.className = 'dust';
+    dust.style.left = Math.random() * 100 + '%';
+    dust.style.animationDuration = (10 + Math.random() * 15) + 's';
+    dust.style.animationDelay = Math.random() * 10 + 's';
+    dust.style.opacity = Math.random();
+    document.body.appendChild(dust);
+  }
+
+  loadBoard();
+</script>
+
+</body>
+</html>
